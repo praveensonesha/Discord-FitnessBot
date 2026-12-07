@@ -21,8 +21,6 @@ const generateNutritionPlan = require('./prompts/generateNutritionPlan');
 const { handleModal } = require('./forms/handleModal');  // Import the handleModal function
 
 
-
-
 const app = express();
 app.use(bodyParser.json({ limit: '50mb' })); // Adjust the limit as needed
 app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
@@ -56,7 +54,6 @@ const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY);
 const conversationManager = new ConversationManager();
 const commandHandler = new CommandHandler();
 const conversationQueue = async.queue(processConversation, 1);
-
 
 
 //crons jobs
@@ -178,6 +175,37 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
   if (interaction.commandName === 'getplans') {
     await commandHandler.getPlansCommand(interaction);
+  }
+
+  if (interaction.commandName === 'leaderboard') {
+    try {
+      await interaction.deferReply();
+
+      // Look up the workout entries recorded for this guild. The lookup
+      // always resolves to a safe array so that an empty leaderboard can
+      // never break the command handler below.
+      const response = await fetch(`http://localhost:3000/chats/chat?channelId=${interaction.channelId}`);
+      if (!response.ok) {
+        throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
+      }
+
+      const parsed = await response.json().catch(() => null);
+      // Fall back to a safe empty array when the payload is not a list or
+      // when no workout entries exist for the guild.
+      const workoutData = Array.isArray(parsed)
+        ? parsed.filter((entry) => entry && entry.is_log)
+        : [];
+
+      await commandHandler.leaderboardCommand(interaction, workoutData);
+    } catch (error) {
+      console.error('Error handling /leaderboard command:', error);
+      try {
+        await interaction.editReply('Sorry, something went wrong while building the leaderboard.');
+      } catch (replyError) {
+        console.error('Error sending error message:', replyError);
+      }
+    }
+    return;
   }
 
   if (interaction.commandName === 'faq') {

@@ -53,7 +53,6 @@ class CommandHandler {
             });
         } else if (reportType === 'community') {
             const response = await fetch(`http://localhost:3000/chats/chat?channelId=${channelId}`);
-            const data = await response.json();
             console.log(data);
             data.forEach(item => {
                 finalQuery += `{Author:${item.author} ,Logs: ${item.message} `;
@@ -156,7 +155,7 @@ class CommandHandler {
             - **Current Streak:** ${current_streak} days
             - **Maximum Streak:** ${max_streak} days
             
-            Please provide this information in a clear and motivating format with an encouraging message.`;            
+            Please provide this information in a clear and motivating format with an encouraging message.`;
             const result = await genAI.getGenerativeModel({ model: "gemini-1.5-flash" }).generateContent([prompt]);
             const messageContent = result.response.text();
             await interaction.editReply({ content: messageContent, ephemeral: true });
@@ -195,6 +194,43 @@ class CommandHandler {
         console.error('Error retrieving plans:', error);
     }
 }
+
+  async leaderboardCommand(interaction, workoutData = []) {
+    // Always work with a safe array so that a missing or malformed payload
+    // can never break the sorting or formatting below.
+    const leaderboardData = Array.isArray(workoutData) ? workoutData : [];
+
+    // Empty-list guard: no workout entries have been recorded for this
+    // guild yet, so skip the sorting/formatting entirely and reply with
+    // the friendly "no entries yet" message.
+    if (leaderboardData.length === 0) {
+      await interaction.editReply('> `No workout entries yet! 🏋️ Be the first to log a workout with /log and claim the top spot on the leaderboard. 💪`');
+      return;
+    }
+
+    // Aggregate the logged workouts per user.
+    const totals = {};
+    leaderboardData.forEach((entry) => {
+      const author = entry.author || entry.user_id || 'Unknown';
+      if (!totals[author]) {
+        totals[author] = { author, workouts: 0 };
+      }
+      totals[author].workouts += 1;
+    });
+
+    // Sort the leaderboard: most logged workouts first.
+    const sortedEntries = Object.values(totals).sort((a, b) => b.workouts - a.workouts);
+
+    // Format the leaderboard message.
+    const medals = ['🥇', '🥈', '🥉'];
+    let leaderboardMessage = '**🏆 Workout Leaderboard**\n';
+    sortedEntries.forEach((entry, index) => {
+      const rank = medals[index] || `${index + 1}.`;
+      leaderboardMessage += `${rank} **${entry.author}** — ${entry.workouts} workout${entry.workouts === 1 ? '' : 's'}\n`;
+    });
+
+    await interaction.editReply(leaderboardMessage);
+  }
 
 }
 

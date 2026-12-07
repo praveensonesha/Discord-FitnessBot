@@ -27,6 +27,10 @@ const commands = [
         .setRequired(true))
     .setDMPermission(true),
   new SlashCommandBuilder()
+    .setName('leaderboard')
+    .setDescription('Show the workout leaderboard for this server.')
+    .setDMPermission(true),
+  new SlashCommandBuilder()
     .setName('score')
     .setDescription('Get your Fitness Score.')
     .setDMPermission(true),
